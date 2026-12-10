@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In · Helpline Calls Dashboard</title>
+  <link rel="stylesheet" href="{% static 'calls/styles.css' %}" />
+</head>
+<body class="auth-body">
+  <main class="card auth-card">
+    <h1>Helpline Calls Dashboard</h1>
+    <p class="subtitle">Sign in to view district KPIs, trends, and volume forecasts.</p>
+
+    {% if form.errors %}
+      <div class="banner banner-error" role="alert">
+        Invalid username or password. Please try again.
+      </div>
+    {% endif %}
+
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+      <label class="field">
+        <span>Username</span>
+        <input type="text" name="username" required autofocus autocomplete="username" />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <button type="submit" class="btn btn-primary auth-submit">Sign In</button>
+    </form>
+
+    <p class="muted-meta auth-hint">
+      Local demo user (when seeded): <code>demo</code> / <code>demo1234</code>
+    </p>
+  </main>
+</body>
+</html>

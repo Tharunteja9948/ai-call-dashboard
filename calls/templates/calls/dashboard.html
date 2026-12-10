@@ -1,0 +1,160 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calls Analytics Dashboard</title>
+  <link rel="stylesheet" href="{% static 'calls/styles.css' %}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="{% static 'calls/dashboard.js' %}" defer></script>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <h1>Helpline Calls Dashboard</h1>
+        <p class="subtitle">District-level call volume, wait times, handling performance, and forecasts</p>
+      </div>
+      <div class="refresh-controls">
+        <label class="inline-control">
+          <span>Auto-refresh</span>
+          <select id="refreshInterval">
+            <option value="30000" selected>Every 30s</option>
+            <option value="60000">Every 60s</option>
+            <option value="0">Off</option>
+          </select>
+        </label>
+        <button id="refreshBtn" type="button" class="btn btn-secondary">Refresh Now</button>
+        <span id="lastUpdated" class="muted-meta">Loading…</span>
+        <span class="user-pill">{{ request.user.username }}</span>
+        <form method="post" action="{% url 'logout' %}" class="inline-form">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">Sign Out</button>
+        </form>
+      </div>
+    </header>
+
+    <div id="simulatedBanner" class="banner banner-info hidden" role="status">
+      <strong>Simulated Data:</strong>
+      <span id="simulatedText"></span>
+    </div>
+
+    <div id="errorBanner" class="banner banner-error hidden" role="alert"></div>
+
+    <section class="filters card" aria-label="Dashboard filters">
+      <form id="filterForm" class="filter-grid">
+        <label class="field">
+          <span>Start Date</span>
+          <input type="date" id="startDate" name="start_date" />
+        </label>
+        <label class="field">
+          <span>End Date</span>
+          <input type="date" id="endDate" name="end_date" />
+        </label>
+        <label class="field">
+          <span>District</span>
+          <select id="districtSelect" name="district">
+            <option value="all">All Districts</option>
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button type="submit" class="btn btn-primary">Apply Filters</button>
+          <button type="button" id="resetBtn" class="btn btn-secondary">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="kpi-grid" aria-label="Key Performance Indicators">
+      <article class="card kpi-card">
+        <span class="kpi-label">Total Calls</span>
+        <strong id="kpiTotalCalls" class="kpi-value">—</strong>
+        <span id="kpiTotalSub" class="kpi-sub">Answered / Abandoned</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Answer Rate</span>
+        <strong id="kpiAnswerRate" class="kpi-value">—</strong>
+        <span id="kpiAnswerSub" class="kpi-sub">Abandonment rate</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Average Wait Time</span>
+        <strong id="kpiAvgWait" class="kpi-value">—</strong>
+        <span id="kpiWaitSub" class="kpi-sub">Answered vs. Abandoned</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Avg Handling Time (AHT)</span>
+        <strong id="kpiAht" class="kpi-value">—</strong>
+        <span class="kpi-sub">Answered calls only</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Resolution Rate</span>
+        <strong id="kpiResolutionRate" class="kpi-value">—</strong>
+        <span id="kpiResolutionSub" class="kpi-sub">Resolved / Answered</span>
+      </article>
+    </section>
+
+    <section class="charts-grid">
+      <article class="card chart-card chart-wide">
+        <div class="chart-header">
+          <h2>Daily Call Trend</h2>
+          <span class="muted-meta">Answered vs. Abandoned calls per day (IST)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="dailyTrendChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="chart-header">
+          <h2>District Comparison</h2>
+          <span class="muted-meta">Call volume by district</span>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="districtChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="chart-header">
+          <h2>Issue Types</h2>
+          <span class="muted-meta">Share of calls by category</span>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="issueChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card chart-wide" aria-label="Daily Call Volume Forecast">
+        <div class="chart-header">
+          <div>
+            <h2>Daily Call Volume Forecast (vs. Last-Week Baseline)</h2>
+            <span id="forecastSplitMeta" class="muted-meta">Evaluating temporal holdout…</span>
+          </div>
+          <span id="forecastDisclaimer" class="muted-meta"></span>
+        </div>
+
+        <div id="forecastError" class="banner banner-error hidden"></div>
+
+        <div class="forecast-metrics">
+          <div class="metric-pill">
+            <span class="kpi-label">Model MAE / RMSE</span>
+            <strong id="forecastModelErr">—</strong>
+          </div>
+          <div class="metric-pill">
+            <span class="kpi-label">Last-Week Baseline MAE / RMSE</span>
+            <strong id="forecastBaseErr">—</strong>
+          </div>
+          <div class="metric-pill">
+            <span class="kpi-label">Next-Day Forecast</span>
+            <strong id="forecastNextDay">—</strong>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </article>
+    </section>
+  </div>
+</body>
+</html>
